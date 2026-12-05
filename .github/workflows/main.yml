@@ -23,10 +23,10 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 9.8.0
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.7.1'
+          gradle-version: '9.8.0'
 
       - name: Install unzip
         run: sudo apt-get update && sudo apt-get install -y unzip
@@ -39,12 +39,9 @@ jobs:
           ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: No ZIP file found in the repository root."
-            echo "Upload your mod ZIP file to the main repository page."
+            echo "ERROR: No ZIP file found."
             exit 1
           fi
-
-          echo "Found ZIP: $ZIP_FILE"
 
           mkdir -p extracted
           unzip -q "$ZIP_FILE" -d extracted
@@ -52,11 +49,9 @@ jobs:
           PROJECT_DIR=$(find extracted -type f -name "build.gradle" -printf '%h\n' | head -n 1)
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Could not find build.gradle inside the ZIP."
+            echo "ERROR: Could not find build.gradle inside ZIP."
             exit 1
           fi
-
-          echo "Found project: $PROJECT_DIR"
 
           for item in build.gradle settings.gradle gradle.properties gradle src; do
             if [ -e "$PROJECT_DIR/$item" ]; then
@@ -69,19 +64,17 @@ jobs:
         run: |
           set -e
 
-          echo "Checking Java source files..."
-
-          if ! find src/main/java -type f -name "*.java" | grep -q .; then
-            echo "ERROR: No Java files found in src/main/java."
+          find src/main/java -type f -name "*.java" | grep -q . || {
+            echo "ERROR: No Java source files found."
             exit 1
-          fi
+          }
 
-          if [ ! -f src/main/resources/fabric.mod.json ]; then
+          test -f src/main/resources/fabric.mod.json || {
             echo "ERROR: fabric.mod.json is missing."
             exit 1
-          fi
+          }
 
-          echo "Project files look good."
+          echo "Project files verified!"
 
       - name: Build Minecraft mod
         run: gradle build --no-daemon
@@ -98,10 +91,9 @@ jobs:
             exit 1
           fi
 
-          echo "Successfully created: $JAR_FILE"
-
           jar tf "$JAR_FILE" | grep -q "fabric.mod.json"
-          echo "Fabric mod metadata found."
+
+          echo "SUCCESS: $JAR_FILE"
 
       - name: Upload finished mod JAR
         uses: actions/upload-artifact@v4
